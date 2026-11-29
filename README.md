@@ -95,3 +95,25 @@ iran-fund-dashboard/
 ```
 
 این پروژه ابزار مشاهده و تحلیل داده است و توصیه خرید یا فروش نیست.
+
+
+## داشبورد GitHub Pages
+
+نسخه استاتیک داشبورد در پوشه `docs/` قرار دارد و فقط اطلاعات صندوق‌ها را از فیپیران نمایش می‌دهد.
+
+### فعال‌سازی انتشار رایگان
+
+1. وارد بخش [Settings → Pages](https://github.com/ARYAMEHRAJI/iran-fund-dashboard/settings/pages) شوید.
+2. در قسمت **Build and deployment**، گزینه **GitHub Actions** را برای Source انتخاب کنید.
+3. به بخش [Actions](https://github.com/ARYAMEHRAJI/iran-fund-dashboard/actions) بروید و اجرای **Test FIPIRAN and deploy dashboard** را بررسی کنید.
+4. پس از پایان موفق مرحله انتشار، نشانی سایت به شکل زیر خواهد بود:
+
+   https://aryamehraji.github.io/iran-fund-dashboard/
+
+### آزمایش اتصال فیپیران
+
+فایل `scripts/fetch_fipiran.py` فقط تابع `get_all_funds` از کتابخانه Fima را اجرا می‌کند. نتیجه در `docs/data/funds.json` ذخیره می‌شود. GitHub Actions این آزمایش را هنگام هر Push، به‌صورت دستی و هر شش ساعت اجرا می‌کند.
+
+اگر دریافت جدید شکست بخورد، آخرین داده موفق حفظ می‌شود و خطای آخرین تلاش در داشبورد نمایش داده خواهد شد. اجرای GitHub Actions از زیرساخت خود GitHub استفاده می‌کند؛ بنابراین موفقیت آن برای اتصال به فیپیران هنوز باید در اولین اجرا تأیید شود.
+
+**توجه:** داشبورد GitHub Pages استاتیک است و خودش Python اجرا نمی‌کند. دریافت اطلاعات فقط در GitHub Actions انجام می‌شود. اطلاعات منتشرشده در GitHub Pages عمومی هستند.
