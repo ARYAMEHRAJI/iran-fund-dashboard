@@ -24,7 +24,7 @@ pip install -r requirements-extra.txt
 
 | نام | کاربرد | وضعیت |
 |---|---|---|
-| codal-tsetmc | دریافت داده کدال و بورس برای تحلیل بنیادی | در فهرست نصب اختیاری؛ هنوز رابط اختصاصی داخل داشبورد ندارد |
+| codal-tsetmc | دریافت داده کدال و بورس برای تحلیل بنیادی | در فایل requirements-python312.txt؛ نیازمند Python 3.12+ |
 | Alilnvest-Codal | جست‌وجو و پردازش اطلاعیه‌ها و صورت‌های مالی کدال | در فهرست نصب اختیاری؛ هنوز رابط اختصاصی داخل داشبورد ندارد |
 | aress-sdk | دریافت داده از سرویس Aress | اختیاری؛ نیازمند کلید API |
 | tseopt | داده‌های اختیار معامله | در فایل نصب جداگانه؛ نیازمند Python 3.12 یا بالاتر |
@@ -59,16 +59,16 @@ pip install -r requirements-extra.txt
 - iran-bourse-mcp: https://github.com/msmahdinejad/iran-bourse-mcp
 - codal-mcp: https://github.com/sepehr071/codal-mcp
 - tsetmc-mcp: https://github.com/sepehr071/tsetmc-mcp
-- codal_funds: https://github.com/Aghpour/codal_funds
-- Codal-site-crawl: https://github.com/Mahdi-Babalou/Codal-site-crawl
-- tse-market-data: https://github.com/BabakEslami/tse-market-data
-- Alilnvest-Codal: https://github.com/Alilnvest/Alinvest-Codal
+- codal_funds: https://github.com/Aghpour/codal_funds (اسکریپت دریافت صورت وضعیت پرتفوی ماهانه صندوق‌ها؛ منطق مشابه در صفحه Codalpy وجود دارد)
+- Codal-site-crawl: https://github.com/Mahdi-Babalou/Codal-site-crawl (مخزن خزش کدال؛ README فعلی راهنمای کافی برای اتصال مستقیم ارائه نمی‌کند)
+- tse-market-data: https://github.com/BabakEslami/tse-market-data (مستندات endpointهای غیررسمی TSETMC و webgw؛ فعلاً به‌عنوان مرجع فنی نگهداری می‌شود)
+- Alilnvest-Codal: https://github.com/Alilnvest/Alinvest-Codal (صورت سود و زیان، ترازنامه، جریان وجوه نقد و جست‌وجوی اطلاعیه‌ها؛ در تب کدال قابل انتخاب است)
 
-## نصب اختیاری ابزار اختیار معامله
+## نصب کتابخانه‌های نیازمند Python 3.12
 
 بسته tseopt به Python 3.12 یا بالاتر نیاز دارد:
 ```bash
-pip install -r requirements-options.txt
+pip install -r requirements-python312.txt
 ```
 
 ## نکات مهم
