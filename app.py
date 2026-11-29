@@ -46,13 +46,20 @@ def get_funds_tsetmc():
     errors = []
 
     for _, fund_type in fund_types.iterrows():
-        group_id = fund_type["FundTypeID"]
+        # گروه صفر در مستندات Fima یک گزینه داخلی است و ممکن است خطا بدهد
+        group_id = fund_type.get("FundTypeID")
+        group_name = fund_type.get("FundTypeName")
+
+        if str(group_id) == "0" or pd.isna(group_name):
+            continue
+
         try:
-            group_funds = get_tsetmc_funds(group_id)
+            # استفاده از نام فارسی گروه مطابق راهنمای رسمی Fima
+            group_funds = get_tsetmc_funds(str(group_name))
             if group_funds is not None and not group_funds.empty:
                 all_funds.append(group_funds)
         except Exception as error:
-            errors.append(str(error))
+            errors.append(f"{group_name}: {error}")
 
     if not all_funds:
         raise RuntimeError("فهرست صندوق‌ها از TSETMC هم دریافت نشد. " + " | ".join(errors[:3]))
