@@ -45,6 +45,10 @@ def main():
             "funds": records
         })
         print(f"FIPIRAN_OK count={len(records)}")
+        output_file = os.environ.get("GITHUB_OUTPUT")
+        if output_file:
+            with open(output_file, "a", encoding="utf-8") as handle:
+                handle.write("success=true\\n")
     except Exception as exc:
         # در صورت خطا، اگر قبلاً داده موفق داشته‌ایم آن را حفظ می‌کنیم.
         old = None
@@ -67,6 +71,10 @@ def main():
                 "funds": []
             })
         print(f"FIPIRAN_ERROR {type(exc).__name__}: {exc}")
+        output_file = os.environ.get("GITHUB_OUTPUT")
+        if output_file:
+            with open(output_file, "a", encoding="utf-8") as handle:
+                handle.write("success=false\\n")
         # تست اتصال شکست خورد، اما انتشار خود داشبورد باید ادامه پیدا کند.
 
 if __name__ == "__main__":
