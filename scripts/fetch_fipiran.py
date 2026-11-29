@@ -48,7 +48,7 @@ def main():
         output_file = os.environ.get("GITHUB_OUTPUT")
         if output_file:
             with open(output_file, "a", encoding="utf-8") as handle:
-                handle.write("success=true\\n")
+                handle.write("success=true\n")
     except Exception as exc:
         # در صورت خطا، اگر قبلاً داده موفق داشته‌ایم آن را حفظ می‌کنیم.
         old = None
@@ -74,7 +74,7 @@ def main():
         output_file = os.environ.get("GITHUB_OUTPUT")
         if output_file:
             with open(output_file, "a", encoding="utf-8") as handle:
-                handle.write("success=false\\n")
+                handle.write("success=false\n")
         # تست اتصال شکست خورد، اما انتشار خود داشبورد باید ادامه پیدا کند.
 
 if __name__ == "__main__":
