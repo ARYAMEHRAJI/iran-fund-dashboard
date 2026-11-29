@@ -286,6 +286,8 @@ with tab1:
             # داده‌های NAV را از قدیمی به جدید مرتب می‌کنیم
             if "JalaliDate" in nav.columns:
                 nav = nav.sort_values("JalaliDate")
+            elif "UpdateGregorianDate" in nav.columns:
+                nav = nav.sort_values("UpdateGregorianDate")
             elif "GregorianDate" in nav.columns:
                 nav = nav.sort_values("GregorianDate")
             else:
