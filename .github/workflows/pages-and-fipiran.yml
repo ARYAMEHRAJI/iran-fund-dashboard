@@ -26,6 +26,14 @@ jobs:
       - name: دریافت کد مخزن
         uses: actions/checkout@v4
 
+      - name: بازیابی آخرین داده موفق فیپیران
+        uses: actions/cache/restore@v4
+        with:
+          path: docs/data/funds.json
+          key: fipiran-data-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            fipiran-data-
+
       - name: آماده‌سازی Python
         uses: actions/setup-python@v5
         with:
@@ -37,8 +45,16 @@ jobs:
           python -m pip install fima
 
       - name: آزمایش اتصال و دریافت اطلاعات فیپیران
+        id: fetch
         continue-on-error: true
         run: python scripts/fetch_fipiran.py
+
+      - name: ذخیره آخرین داده موفق
+        if: steps.fetch.outputs.success == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: docs/data/funds.json
+          key: fipiran-data-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: تنظیم GitHub Pages
         uses: actions/configure-pages@v5
