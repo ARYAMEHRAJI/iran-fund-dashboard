@@ -32,13 +32,52 @@ st.caption("اطلاعات صندوق‌ها، NAV، بازده تاریخی، �
 
 @st.cache_data(ttl=1800)
 def get_funds():
+    # منبع اول: فهرست فیپیران
     from fima import get_all_funds
     return get_all_funds()
 
 @st.cache_data(ttl=1800)
-def get_nav(fund_name):
-    from fima import get_daily_navs
-    return get_daily_navs(fund_name)
+def get_funds_tsetmc():
+    # منبع دوم: فهرست صندوق‌ها از سامانه بورس
+    from fima import get_tsetmc_fund_types, get_tsetmc_funds
+
+    fund_types = get_tsetmc_fund_types()
+    all_funds = []
+    errors = []
+
+    for _, fund_type in fund_types.iterrows():
+        group_id = fund_type["FundTypeID"]
+        try:
+            group_funds = get_tsetmc_funds(group_id)
+            if group_funds is not None and not group_funds.empty:
+                all_funds.append(group_funds)
+        except Exception as error:
+            errors.append(str(error))
+
+    if not all_funds:
+        raise RuntimeError("فهرست صندوق‌ها از TSETMC هم دریافت نشد. " + " | ".join(errors[:3]))
+
+    # گروه‌های مختلف را در یک جدول جمع می‌کنیم
+    result = pd.concat(all_funds, ignore_index=True)
+    if "FundName" in result.columns:
+        result = result.drop_duplicates(subset=["FundName"], keep="first")
+    return result
+
+@st.cache_data(ttl=1800)
+def get_nav(fund_name, fund_type=None):
+    # ابتدا تاریخچه NAV فیپیران را امتحان می‌کنیم
+    try:
+        from fima import get_daily_navs
+        nav = get_daily_navs(fund_name)
+        if nav is not None and not nav.empty:
+            return nav
+    except Exception:
+        pass
+
+    # اگر فیپیران در دسترس نبود، تاریخچه را از TSETMC می‌گیریم
+    from fima import get_tsetmc_fund_details
+    details = get_tsetmc_fund_details(fund_name, fund_type=fund_type)
+    return pd.DataFrame(details.get("Stats") or [])
 
 @st.cache_data(ttl=1800)
 def get_assets(fund_name):
@@ -132,15 +171,24 @@ if st.sidebar.button("🔄 دریافت دوباره اطلاعات"):
     st.cache_data.clear()
     st.rerun()
 
+data_source = "فیپیران"
+
 try:
-    with st.spinner("در حال دریافت فهرست صندوق‌ها..."):
+    with st.spinner("در حال دریافت فهرست صندوق‌ها از فیپیران..."):
         funds = get_funds()
-except Exception as error:
-    st.error("دریافت اطلاعات از فیپیران انجام نشد.")
-    st.write("پیام منبع:", str(error))
-    st.info("می‌توانید بدون فیپیران از منابع جایگزین استفاده کنید.")
-    show_other_sources()
-    st.stop()
+except Exception as fipiran_error:
+    st.warning("ارتباط با فیپیران برقرار نشد؛ در حال امتحان منبع جایگزین TSETMC هستیم.")
+    st.caption("خطای فیپیران: " + str(fipiran_error))
+    try:
+        with st.spinner("در حال دریافت فهرست صندوق‌ها از TSETMC..."):
+            funds = get_funds_tsetmc()
+        data_source = "TSETMC"
+        st.success("فهرست صندوق‌ها از منبع جایگزین TSETMC دریافت شد.")
+    except Exception as tsetmc_error:
+        st.error("دریافت فهرست صندوق‌ها از فیپیران و TSETMC ناموفق بود.")
+        st.write("خطای TSETMC:", str(tsetmc_error))
+        show_other_sources()
+        st.stop()
 
 if funds is None or funds.empty:
     st.warning("فهرست صندوقی از فیپیران دریافت نشد.")
@@ -186,6 +234,7 @@ if selected_type != "همه گروه‌ها" and "FundTypeName" in filtered.colu
     filtered = filtered[filtered["FundTypeName"].astype(str) == selected_type]
 
 st.subheader("فهرست صندوق‌ها")
+st.caption("منبع فعلی اطلاعات: " + data_source)
 st.dataframe(filtered, use_container_width=True, hide_index=True)
 
 if filtered.empty:
@@ -202,6 +251,7 @@ st.header("بررسی صندوق: " + selected_fund)
 
 # اطلاعات پایه از همان ردیف فهرست فیپیران
 fund_info = filtered[filtered["FundName"].astype(str) == selected_fund].iloc[0]
+selected_fund_type = fund_info.get("FundTypeID", None)
 
 st.subheader("اطلاعات پایه")
 st.dataframe(
@@ -226,7 +276,7 @@ with tab1:
 
     try:
         with st.spinner("در حال دریافت NAV..."):
-            nav = get_nav(selected_fund)
+            nav = get_nav(selected_fund, selected_fund_type)
 
         if nav is None or nav.empty:
             st.warning("تاریخچه NAV برای این صندوق در دسترس نیست.")
