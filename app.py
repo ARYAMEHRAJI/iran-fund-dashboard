@@ -1,239 +1,314 @@
+# داشبورد ساده صندوق‌های سرمایه‌گذاری ایران
+# کد عمداً ساده نوشته شده تا خواندن و تغییر آن راحت باشد.
+
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from datetime import date
 
 st.set_page_config(
-    page_title="داشبورد صندوق‌های سرمایه‌گذاری ایران",
+    page_title="داشبورد صندوق‌های ایران",
     page_icon="📊",
-    layout="wide",
-    initial_sidebar_state="expanded",
+    layout="wide"
 )
 
+# ظاهر فارسی و راست‌چین
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700&display=swap');
 html, body, [class*="css"], [class*="st-"] {
-    font-family: 'Vazirmatn', sans-serif;
+    font-family: Vazirmatn, sans-serif;
 }
-.block-container { direction: rtl; text-align: right; padding-top: 1.5rem; }
-[data-testid="stSidebar"] { direction: rtl; text-align: right; }
-[data-testid="stMetric"] { direction: rtl; text-align: right; }
-h1, h2, h3, p, label { text-align: right; }
+.block-container {direction: rtl; text-align: right;}
+[data-testid="stSidebar"] {direction: rtl; text-align: right;}
 </style>
 """, unsafe_allow_html=True)
 
 st.title("📊 داشبورد صندوق‌های سرمایه‌گذاری ایران")
-st.caption("نمایش اطلاعات عمومی صندوق‌ها، NAV، ترکیب دارایی و گزارش پرتفوی سهامی")
+st.caption("اطلاعات صندوق‌ها، NAV، بازده تاریخی، ترکیب دارایی و گزارش پرتفوی")
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def load_fund_list():
+# --------------------------------------------------
+# دریافت اطلاعات از فیپیران و سایت صندوق‌ها
+# --------------------------------------------------
+
+@st.cache_data(ttl=1800)
+def get_funds():
     from fima import get_all_funds
     return get_all_funds()
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def load_nav(fund_name):
+@st.cache_data(ttl=1800)
+def get_nav(fund_name):
     from fima import get_daily_navs
     return get_daily_navs(fund_name)
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def load_allocation(fund_name):
+@st.cache_data(ttl=1800)
+def get_assets(fund_name):
     from fima import get_daily_asset_allocation
     return get_daily_asset_allocation(fund_name)
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def load_codal_portfolio(ticker, from_date, to_date):
-    from codalpy import Codal
-    client = Codal(issuer=ticker, from_jdate=from_date, to_jdate=to_date)
-    result = client.fund_monthly_portfolio()
-    if hasattr(result, "to_dicts"):
-        return pd.DataFrame(result.to_dicts())
-    if isinstance(result, pd.DataFrame):
-        return result
-    return pd.DataFrame(result)
+# تبدیل مقدار به عدد برای محاسبات
+def to_number(series):
+    return pd.to_numeric(series, errors="coerce")
 
-def show_error(title, exc):
-    st.error(f"{title}: {str(exc)}")
-    st.info("ممکن است وب‌سایت ارائه‌دهنده، کدال یا اتصال اینترنت موقتاً در دسترس نباشد. داده ناموجود به‌عنوان صفر نمایش داده نمی‌شود.")
+# پیدا کردن ستون عددی NAV
+def find_nav_column(data):
+    names = ["NAV", "NetAssetValue", "UnitNAV", "NormalNAV",
+             "StatisticalNAV", "ClosingPrice", "Price"]
+    for name in names:
+        if name in data.columns:
+            return name
 
-def format_number(value):
-    try:
-        return f"{float(value):,.0f}"
-    except (TypeError, ValueError):
-        return "—"
+    numeric = data.select_dtypes(include="number").columns.tolist()
+    if numeric:
+        return numeric[0]
+    return None
 
-with st.sidebar:
-    st.header("تنظیمات")
-    st.write("اطلاعات صندوق‌ها از فهرست فیپیران و وب‌سایت ارائه‌دهنده دریافت می‌شود.")
-    refresh = st.button("🔄 دریافت دوباره اطلاعات", use_container_width=True)
-    if refresh:
-        st.cache_data.clear()
+# محاسبه بازده از تاریخچه NAV
+def calculate_return(data, column, days):
+    values = to_number(data[column]).dropna()
+    if len(values) <= days:
+        return None
+    old_value = values.iloc[-(days + 1)]
+    new_value = values.iloc[-1]
+    if old_value == 0:
+        return None
+    return (new_value / old_value - 1) * 100
+
+# --------------------------------------------------
+# دریافت فهرست صندوق‌ها
+# --------------------------------------------------
+
+st.sidebar.header("تنظیمات")
+if st.sidebar.button("🔄 دریافت دوباره اطلاعات"):
+    st.cache_data.clear()
+    st.rerun()
 
 try:
     with st.spinner("در حال دریافت فهرست صندوق‌ها..."):
-        funds = load_fund_list()
-except Exception as exc:
-    show_error("دریافت فهرست صندوق‌ها ناموفق بود", exc)
+        funds = get_funds()
+except Exception as error:
+    st.error("دریافت اطلاعات از فیپیران انجام نشد.")
+    st.write("پیام منبع:", str(error))
+    st.info("ممکن است اتصال اینترنت یا وب‌سایت منبع موقتاً در دسترس نباشد.")
     st.stop()
 
 if funds is None or funds.empty:
-    st.warning("در حال حاضر فهرست صندوقی از منبع دریافت نشد.")
+    st.warning("فهرست صندوقی از منبع دریافت نشد.")
     st.stop()
 
 funds = funds.copy()
-if "FundName" not in funds.columns:
-    st.error("ساختار اطلاعات دریافتی با نسخه مورد انتظار برنامه مطابقت ندارد.")
-    st.write("ستون‌های دریافت‌شده:", list(funds.columns))
-    st.stop()
 
-col_a, col_b, col_c = st.columns(3)
-col_a.metric("تعداد ردیف‌های فهرست", f"{len(funds):,}")
-col_b.metric("تعداد نام‌های یکتا", f"{funds['FundName'].nunique():,}")
+# نمایش تعداد صندوق‌ها و گروه‌ها
+a, b, c = st.columns(3)
+a.metric("تعداد صندوق‌ها", f"{len(funds):,}")
+if "FundName" in funds.columns:
+    b.metric("نام‌های یکتا", f"{funds['FundName'].nunique():,}")
 if "FundTypeName" in funds.columns:
-    col_c.metric("گروه‌های صندوق", f"{funds['FundTypeName'].nunique():,}")
-else:
-    col_c.metric("منبع داده", "فیپیران")
+    c.metric("گروه‌های صندوق", f"{funds['FundTypeName'].nunique():,}")
 
 st.divider()
 
-left, right = st.columns([1, 2])
-with left:
-    search_text = st.text_input("جست‌وجوی نام صندوق", placeholder="مثلاً اهرم، زروان، یاس...")
-with right:
+# جست‌وجو و فیلتر
+st.subheader("جست‌وجو در صندوق‌ها")
+col1, col2 = st.columns(2)
+
+with col1:
+    search = st.text_input("نام صندوق را بنویسید")
+
+with col2:
     if "FundTypeName" in funds.columns:
-        types = ["همه گروه‌ها"] + sorted(funds["FundTypeName"].dropna().astype(str).unique().tolist())
-        selected_type = st.selectbox("گروه صندوق", types)
+        types = ["همه گروه‌ها"] + sorted(
+            funds["FundTypeName"].dropna().astype(str).unique().tolist()
+        )
+        selected_type = st.selectbox("نوع صندوق", types)
     else:
         selected_type = "همه گروه‌ها"
 
 filtered = funds.copy()
-if search_text.strip():
-    filtered = filtered[filtered["FundName"].astype(str).str.contains(search_text.strip(), case=False, na=False)]
+
+if search:
+    filtered = filtered[
+        filtered["FundName"].astype(str).str.contains(search, na=False)
+    ]
+
 if selected_type != "همه گروه‌ها" and "FundTypeName" in filtered.columns:
     filtered = filtered[filtered["FundTypeName"].astype(str) == selected_type]
 
 st.subheader("فهرست صندوق‌ها")
-display_columns = [c for c in ["FundName", "FundTypeName", "TotalNAV", "WebsiteAddress"] if c in filtered.columns]
-st.dataframe(filtered[display_columns], use_container_width=True, hide_index=True)
-st.caption("منبع فهرست: فیپیران. وجود نام صندوق در این فهرست به معنی در دسترس بودن تاریخچه NAV یا ترکیب دارایی آن نیست.")
+st.dataframe(filtered, use_container_width=True, hide_index=True)
 
 if filtered.empty:
-    st.warning("صندوقی با این مشخصات پیدا نشد.")
+    st.warning("صندوقی با این جست‌وجو پیدا نشد.")
     st.stop()
 
-fund_names = filtered["FundName"].dropna().astype(str).drop_duplicates().tolist()
-default_index = fund_names.index("اهرم") if "اهرم" in fund_names else 0
-selected_fund = st.selectbox("صندوق مورد بررسی را انتخاب کنید", fund_names, index=default_index)
+# انتخاب صندوق
+names = filtered["FundName"].dropna().astype(str).drop_duplicates().tolist()
+default_index = names.index("اهرم") if "اهرم" in names else 0
+selected_fund = st.selectbox("صندوق موردنظر را انتخاب کنید", names, index=default_index)
 
 st.divider()
-st.header(f"بررسی صندوق: {selected_fund}")
-tab_info, tab_nav, tab_assets, tab_codal = st.tabs([
-    "اطلاعات پایه", "تاریخچه NAV", "ترکیب دارایی", "پرتفوی سهامی کدال"
+st.header("بررسی صندوق: " + selected_fund)
+
+# اطلاعات پایه از همان ردیف فهرست فیپیران
+fund_info = filtered[filtered["FundName"].astype(str) == selected_fund].iloc[0]
+
+st.subheader("اطلاعات پایه")
+st.dataframe(
+    pd.DataFrame({"عنوان": fund_info.index, "مقدار": fund_info.values}),
+    use_container_width=True,
+    hide_index=True
+)
+
+# --------------------------------------------------
+# تاریخچه NAV
+# --------------------------------------------------
+
+tab1, tab2, tab3 = st.tabs([
+    "تاریخچه NAV و بازده",
+    "ترکیب دارایی",
+    "پرتفوی سهامی کدال"
 ])
 
-with tab_info:
-    row = filtered.loc[filtered["FundName"].astype(str) == selected_fund].iloc[0]
-    info_cols = st.columns(3)
-    if "FundTypeName" in row.index:
-        info_cols[0].metric("نوع صندوق", str(row["FundTypeName"]))
-    if "TotalNAV" in row.index and pd.notna(row["TotalNAV"]):
-        info_cols[1].metric("ارزش کل دارایی (طبق منبع)", format_number(row["TotalNAV"]))
-    if "WebsiteAddress" in row.index and pd.notna(row["WebsiteAddress"]):
-        info_cols[2].write("**وب‌سایت ارائه‌دهنده**")
-        info_cols[2].write(str(row["WebsiteAddress"]))
-    st.write("**مشخصات ثبت‌شده در منبع**")
-    st.json({str(k): (None if pd.isna(v) else str(v)) for k, v in row.items()})
+with tab1:
+    st.subheader("تاریخچه ارزش خالص دارایی‌ها")
 
-with tab_nav:
-    st.write("تاریخچه ارزش خالص دارایی‌ها از وب‌سایت ارائه‌دهنده صندوق دریافت می‌شود.")
     try:
-        with st.spinner("در حال دریافت تاریخچه NAV..."):
-            nav = load_nav(selected_fund)
+        with st.spinner("در حال دریافت NAV..."):
+            nav = get_nav(selected_fund)
+
         if nav is None or nav.empty:
-            st.warning("تاریخچه NAV برای این صندوق از منبع دریافت نشد.")
+            st.warning("تاریخچه NAV برای این صندوق در دسترس نیست.")
         else:
-            nav = nav.copy()
+            nav = nav.copy().reset_index()
             st.dataframe(nav, use_container_width=True, hide_index=True)
-            numeric_candidates = [
-                c for c in nav.columns
-                if c != "JalaliDate" and pd.api.types.is_numeric_dtype(nav[c])
-            ]
-            if numeric_candidates:
-                date_col = "JalaliDate" if "JalaliDate" in nav.columns else None
-                chart_data = nav.copy()
-                if date_col:
-                    chart_data = chart_data.sort_values(date_col)
-                    fig = px.line(chart_data, x=date_col, y=numeric_candidates,
-                                  title="روند مقادیر NAV", markers=False)
-                    fig.update_layout(legend_title_text="شاخص")
+
+            nav_column = find_nav_column(nav)
+
+            if nav_column:
+                values = to_number(nav[nav_column]).dropna()
+
+                if len(values) > 1:
+                    st.subheader("بازده محاسبه‌شده از NAV")
+                    r1, r2, r3, r4 = st.columns(4)
+
+                    periods = [
+                        ("تقریبی یک‌ماهه", 30),
+                        ("تقریبی سه‌ماهه", 90),
+                        ("تقریبی شش‌ماهه", 180),
+                        ("تقریبی یک‌ساله", 365)
+                    ]
+
+                    for box, period in zip([r1, r2, r3, r4], periods):
+                        result = calculate_return(nav, nav_column, period[1])
+                        box.metric(period[0], "داده کافی نیست" if result is None else f"{result:.2f}%")
+
+                    st.caption("این بازده‌ها با تعداد مشاهدات روزانه تخمین زده می‌شوند؛ تعطیلات و روزهای بدون داده ممکن است باعث اختلاف با بازده رسمی شوند.")
+
+                    chart = nav.copy()
+                    chart[nav_column] = to_number(chart[nav_column])
+                    date_column = "JalaliDate" if "JalaliDate" in chart.columns else chart.columns[0]
+
+                    fig = px.line(
+                        chart,
+                        x=date_column,
+                        y=nav_column,
+                        title="روند NAV صندوق"
+                    )
                     st.plotly_chart(fig, use_container_width=True)
                 else:
-                    st.info("ستون تاریخ استاندارد در داده وجود ندارد؛ جدول خام نمایش داده شد.")
+                    st.info("برای محاسبه بازده، داده کافی وجود ندارد.")
             else:
-                st.info("ستون عددی قابل رسم در خروجی این صندوق پیدا نشد.")
-            st.caption("واحد و نوع NAV ممکن است بین صندوق‌ها متفاوت باشد؛ پیش از مقایسه، ستون‌های عادی و ممتاز و واحدهای گزارش را بررسی کنید.")
-    except Exception as exc:
-        show_error("دریافت NAV ناموفق بود", exc)
+                st.info("ستون عددی NAV در خروجی پیدا نشد؛ جدول خام در بالا قابل مشاهده است.")
 
-with tab_assets:
-    st.write("ترکیب دارایی بر اساس آخرین داده‌های منتشرشده توسط وب‌سایت ارائه‌دهنده نمایش داده می‌شود.")
+    except Exception as error:
+        st.warning("دریافت تاریخچه NAV ناموفق بود.")
+        st.write(str(error))
+
+# --------------------------------------------------
+# ترکیب دارایی
+# --------------------------------------------------
+
+with tab2:
+    st.subheader("ترکیب دارایی صندوق")
+
     try:
         with st.spinner("در حال دریافت ترکیب دارایی..."):
-            allocation = load_allocation(selected_fund)
-        if allocation is None or allocation.empty:
-            st.warning("ترکیب دارایی برای این صندوق از منبع دریافت نشد.")
-        else:
-            allocation = allocation.copy()
-            st.dataframe(allocation, use_container_width=True, hide_index=True)
-            weight_cols = [c for c in allocation.columns if c.lower() == "weight"]
-            if weight_cols:
-                weight_col = weight_cols[0]
-                label_candidates = [c for c in ["AssetName", "AssetType", "Name", "Title", "Asset"] if c in allocation.columns]
-                label_col = label_candidates[0] if label_candidates else allocation.columns[0]
-                chart_data = allocation.copy()
-                chart_data[weight_col] = pd.to_numeric(chart_data[weight_col], errors="coerce")
-                chart_data = chart_data.dropna(subset=[weight_col]).sort_values(weight_col, ascending=False).head(20)
-                if not chart_data.empty:
-                    fig = px.bar(chart_data, x=weight_col, y=label_col, orientation="h",
-                                 title="وزن گروه‌های دارایی (درصد)", text=weight_col)
-                    fig.update_layout(yaxis={"categoryorder": "total ascending"})
-                    st.plotly_chart(fig, use_container_width=True)
-            else:
-                st.info("ستون Weight در خروجی این ارائه‌دهنده وجود ندارد؛ جدول خام برای بررسی نمایش داده شده است.")
-            st.caption("در این منبع، وزن دارایی در صورت وجود ستون Weight بر حسب درصد گزارش می‌شود. داده مفقود با صفر جایگزین نشده است.")
-    except Exception as exc:
-        show_error("دریافت ترکیب دارایی ناموفق بود", exc)
+            assets = get_assets(selected_fund)
 
-with tab_codal:
-    st.write("این بخش برای دریافت گزارش ماهانه پرتفوی سهامی صندوق‌های ETF از کدال است؛ برای همه انواع صندوق‌ها کاربرد ندارد.")
-    st.warning("در نسخه اول، نماد/نام ناشر را وارد کنید. نمونه پیش‌فرض «اهرم» است. اطلاعات این بخش از گزارش‌های کدال می‌آید، نه از فهرست فیپیران.")
-    ticker = st.text_input("نماد یا نام ناشر در کدال", value="اهرم")
-    date_col1, date_col2 = st.columns(2)
-    with date_col1:
-        from_date = st.text_input("از تاریخ شمسی (YYYY-MM-DD)", value="1405-01-01")
-    with date_col2:
-        to_date = st.text_input("تا تاریخ شمسی (YYYY-MM-DD)", value="1405-09-08")
-    if st.button("دریافت پرتفوی از کدال", type="primary"):
-        if not ticker.strip():
-            st.warning("ابتدا نماد یا نام ناشر را وارد کنید.")
+        if assets is None or assets.empty:
+            st.warning("ترکیب دارایی این صندوق در منبع موجود نیست.")
         else:
-            try:
-                with st.spinner("در حال دریافت گزارش‌های کدال..."):
-                    portfolio = load_codal_portfolio(ticker.strip(), from_date.strip(), to_date.strip())
-                if portfolio.empty:
-                    st.warning("گزارشی در بازه انتخاب‌شده دریافت نشد.")
-                else:
-                    st.success(f"{len(portfolio):,} ردیف از گزارش‌های پرتفوی دریافت شد.")
-                    st.dataframe(portfolio, use_container_width=True, hide_index=True)
-                    csv = portfolio.to_csv(index=False).encode("utf-8-sig")
-                    st.download_button("دانلود خروجی CSV", data=csv,
-                                       file_name=f"{ticker.strip()}_portfolio.csv",
-                                       mime="text/csv")
-                    if "name" in portfolio.columns:
-                        st.subheader("اقلام گزارش‌شده")
-                        st.write(f"تعداد دارایی‌های ثبت‌شده: {portfolio['name'].nunique():,}")
-            except Exception as exc:
-                show_error("دریافت گزارش کدال ناموفق بود", exc)
+            st.dataframe(assets, use_container_width=True, hide_index=True)
+
+            if "Weight" in assets.columns:
+                labels = [
+                    name for name in ["AssetName", "AssetType", "Name", "Title", "Asset"]
+                    if name in assets.columns
+                ]
+
+                if labels:
+                    assets["Weight"] = to_number(assets["Weight"])
+                    fig = px.bar(
+                        assets,
+                        x="Weight",
+                        y=labels[0],
+                        orientation="h",
+                        title="وزن دارایی‌ها"
+                    )
+                    st.plotly_chart(fig, use_container_width=True)
+
+    except Exception as error:
+        st.warning("دریافت ترکیب دارایی ناموفق بود.")
+        st.write(str(error))
+
+# --------------------------------------------------
+# گزارش پرتفوی سهامی از کدال
+# --------------------------------------------------
+
+with tab3:
+    st.subheader("گزارش پرتفوی سهامی از کدال")
+    st.write("این قسمت برای گزارش پرتفوی سهامی برخی صندوق‌های ETF کاربرد دارد.")
+
+    ticker = st.text_input("نماد یا نام ناشر در کدال", value="اهرم")
+    col1, col2 = st.columns(2)
+
+    with col1:
+        from_date = st.text_input("از تاریخ شمسی", value="1405-01-01")
+
+    with col2:
+        to_date = st.text_input("تا تاریخ شمسی", value="1405-09-08")
+
+    if st.button("دریافت گزارش پرتفوی"):
+        try:
+            from codalpy import Codal
+
+            with st.spinner("در حال دریافت گزارش از کدال..."):
+                codal = Codal(
+                    issuer=ticker,
+                    from_jdate=from_date,
+                    to_jdate=to_date
+                )
+                portfolio = codal.fund_monthly_portfolio()
+
+            if portfolio is None or len(portfolio) == 0:
+                st.warning("گزارشی در این بازه پیدا نشد.")
+            else:
+                if not isinstance(portfolio, pd.DataFrame):
+                    portfolio = pd.DataFrame(portfolio)
+
+                st.success(f"{len(portfolio):,} ردیف دریافت شد.")
+                st.dataframe(portfolio, use_container_width=True, hide_index=True)
+
+                st.download_button(
+                    "دانلود فایل CSV",
+                    portfolio.to_csv(index=False).encode("utf-8-sig"),
+                    file_name="fund_portfolio.csv",
+                    mime="text/csv"
+                )
+
+        except Exception as error:
+            st.warning("دریافت گزارش کدال انجام نشد.")
+            st.write(str(error))
 
 st.divider()
-st.caption("این داشبورد ابزار مشاهده و تحلیل داده است و توصیه خرید یا فروش محسوب نمی‌شود. صحت و تازگی داده‌ها به منابع اصلی و دسترسی اینترنت وابسته است.")
+st.caption("منابع: فیپیران، وب‌سایت ارائه‌دهنده صندوق و کدال. داده‌های ناموجود صفر یا ساختگی نمی‌شوند.")
+st.caption("این داشبورد ابزار پژوهش و نمایش اطلاعات است و توصیه خرید یا فروش نیست.")
