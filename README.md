@@ -90,6 +90,7 @@ iran-fund-dashboard/
 ├── requirements.txt
 ├── requirements-extra.txt
 ├── SOURCES.md
+├── requirements-python312.txt
 └── README.md
 ```
 
