@@ -13,6 +13,7 @@
 - دریافت گزارش پرتفوی سهامی برخی صندوق‌ها از کدال با Codalpy
 - دریافت تاریخچه قیمت از چند کتابخانه جایگزین: Fima، yfinance-ir، iranquant، finpy-tse، pytsetmc-api، pytse-client و oxtapus
 - دریافت دیده‌بان اختیار معامله با Fima
+- دریافت صورت‌های مالی و اطلاعیه‌های کدال با Alilnvest-Codal
 - خروجی CSV
 
 ## اجرای ساده
@@ -35,13 +36,19 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-برای نصب کتابخانه‌های جایگزین:
+برای نصب کتابخانه‌های جایگزین (ترجیحاً Python 3.11 یا جدیدتر):
 
 ```bash
 pip install -r requirements-extra.txt
 ```
 
 نصب کتابخانه‌های جایگزین اجباری نیست. اگر نصب نشده باشند، برنامه پیام روشن نشان می‌دهد.
+
+برای کتابخانه‌هایی که به Python 3.12 یا بالاتر نیاز دارند:
+
+```bash
+pip install -r requirements-python312.txt
+```
 
 ## منابع داده
 
