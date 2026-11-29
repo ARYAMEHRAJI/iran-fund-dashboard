@@ -162,10 +162,11 @@ st.dataframe(
 # تاریخچه NAV
 # --------------------------------------------------
 
-tab1, tab2, tab3 = st.tabs([
+tab1, tab2, tab3, tab4 = st.tabs([
     "تاریخچه NAV و بازده",
     "ترکیب دارایی",
-    "پرتفوی سهامی کدال"
+    "پرتفوی سهامی کدال",
+    "منابع دیگر بازار"
 ])
 
 with tab1:
@@ -191,17 +192,17 @@ with tab1:
                     r1, r2, r3, r4 = st.columns(4)
 
                     periods = [
-                        ("تقریبی یک‌ماهه", 30),
-                        ("تقریبی سه‌ماهه", 90),
-                        ("تقریبی شش‌ماهه", 180),
-                        ("تقریبی یک‌ساله", 365)
+                        ("تقریبی یک‌ماهه", 21),
+                        ("تقریبی سه‌ماهه", 63),
+                        ("تقریبی شش‌ماهه", 126),
+                        ("تقریبی یک‌ساله", 252)
                     ]
 
                     for box, period in zip([r1, r2, r3, r4], periods):
                         result = calculate_return(nav, nav_column, period[1])
                         box.metric(period[0], "داده کافی نیست" if result is None else f"{result:.2f}%")
 
-                    st.caption("این بازده‌ها با تعداد مشاهدات روزانه تخمین زده می‌شوند؛ تعطیلات و روزهای بدون داده ممکن است باعث اختلاف با بازده رسمی شوند.")
+                    st.caption("محاسبه بر اساس حدود ۲۱، ۶۳، ۱۲۶ و ۲۵۲ مشاهده معاملاتی است؛ بنابراین ممکن است با بازده رسمی فیپیران تفاوت داشته باشد.")
 
                     chart = nav.copy()
                     chart[nav_column] = to_number(chart[nav_column])
@@ -292,7 +293,9 @@ with tab3:
             if portfolio is None or len(portfolio) == 0:
                 st.warning("گزارشی در این بازه پیدا نشد.")
             else:
-                if not isinstance(portfolio, pd.DataFrame):
+                if hasattr(portfolio, "to_dicts"):
+                    portfolio = pd.DataFrame(portfolio.to_dicts())
+                elif not isinstance(portfolio, pd.DataFrame):
                     portfolio = pd.DataFrame(portfolio)
 
                 st.success(f"{len(portfolio):,} ردیف دریافت شد.")
@@ -312,3 +315,88 @@ with tab3:
 st.divider()
 st.caption("منابع: فیپیران، وب‌سایت ارائه‌دهنده صندوق و کدال. داده‌های ناموجود صفر یا ساختگی نمی‌شوند.")
 st.caption("این داشبورد ابزار پژوهش و نمایش اطلاعات است و توصیه خرید یا فروش نیست.")
+
+
+# --------------------------------------------------
+# تاریخچه قیمت از کتابخانه‌های دیگر
+# --------------------------------------------------
+
+with tab4:
+    st.subheader("دریافت تاریخچه قیمت از منابع مختلف")
+    st.write("اگر یک منبع پاسخ نداد، منبع دیگری را امتحان کنید.")
+
+    symbol = st.text_input("نماد بورسی", value="اهرم", key="market_symbol")
+
+    source = st.selectbox(
+        "منبع دریافت اطلاعات",
+        [
+            "Fima",
+            "yfinance-ir",
+            "iranquant",
+            "finpy-tse",
+            "pytsetmc-api",
+            "pytse-client",
+            "oxtapus"
+        ]
+    )
+
+    date1, date2 = st.columns(2)
+    with date1:
+        market_start = st.text_input("از تاریخ شمسی", value="1404-01-01", key="market_start")
+    with date2:
+        market_end = st.text_input("تا تاریخ شمسی", value="1405-09-08", key="market_end")
+
+    if st.button("دریافت تاریخچه از منبع انتخاب‌شده"):
+        try:
+            from market_sources import get_history
+
+            with st.spinner("در حال دریافت اطلاعات..."):
+                history = get_history(source, symbol, market_start, market_end)
+
+            if history is None or history.empty:
+                st.warning("از این منبع داده‌ای دریافت نشد.")
+            else:
+                st.success(f"{len(history):,} ردیف دریافت شد.")
+                st.dataframe(history, use_container_width=True, hide_index=True)
+
+                st.download_button(
+                    "دانلود تاریخچه CSV",
+                    history.to_csv(index=False).encode("utf-8-sig"),
+                    file_name=f"{symbol}_history.csv",
+                    mime="text/csv"
+                )
+
+                number_columns = history.select_dtypes(include="number").columns.tolist()
+                if number_columns:
+                    selected_column = st.selectbox("ستون برای نمودار", number_columns)
+                    chart = history.reset_index()
+                    fig = px.line(chart, y=selected_column, title=f"روند {selected_column}")
+                    st.plotly_chart(fig, use_container_width=True)
+
+        except ModuleNotFoundError as error:
+            st.error("این کتابخانه نصب نیست.")
+            st.code("pip install -r requirements-extra.txt")
+            st.caption(str(error))
+        except Exception as error:
+            st.warning("این منبع در حال حاضر اطلاعات نداد.")
+            st.write(str(error))
+
+    st.divider()
+    st.subheader("ابزارهای دیگر Fima")
+
+    if st.button("نمایش دیده‌بان اختیار معامله"):
+        try:
+            from fima import download_market_watch
+
+            with st.spinner("در حال دریافت دیده‌بان اختیار معامله..."):
+                options = download_market_watch(stack="Vertical")
+
+            if options is not None and not options.empty:
+                st.dataframe(options, use_container_width=True, hide_index=True)
+            else:
+                st.info("اطلاعات اختیار معامله در دسترس نیست.")
+        except Exception as error:
+            st.warning("دریافت اطلاعات اختیار معامله انجام نشد.")
+            st.write(str(error))
+
+    st.caption("برای جزئیات نصب منابع اختیاری، فایل SOURCES.md را در مخزن ببینید.")
