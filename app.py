@@ -73,6 +73,56 @@ def calculate_return(data, column, days):
         return None
     return (new_value / old_value - 1) * 100
 
+
+# صفحه منابع جایگزین؛ حتی اگر فیپیران قطع باشد کار می‌کند
+def show_other_sources():
+    st.subheader("دریافت تاریخچه قیمت از منابع مختلف")
+    st.write("اگر یک منبع پاسخ نداد، منبع دیگری را امتحان کنید.")
+
+    symbol = st.text_input("نماد بورسی", value="اهرم", key="market_symbol")
+    source = st.selectbox(
+        "منبع دریافت اطلاعات",
+        ["Fima", "yfinance-ir", "iranquant", "finpy-tse",
+         "pytsetmc-api", "pytse-client", "oxtapus"]
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        start_date = st.text_input("از تاریخ شمسی", value="1404-01-01", key="market_start")
+    with col2:
+        end_date = st.text_input("تا تاریخ شمسی", value="1405-09-08", key="market_end")
+
+    if st.button("دریافت تاریخچه از منبع انتخاب‌شده", key="get_market_history"):
+        try:
+            from market_sources import get_history
+            with st.spinner("در حال دریافت اطلاعات..."):
+                history = get_history(source, symbol, start_date, end_date)
+
+            if history is None or history.empty:
+                st.warning("از این منبع داده‌ای دریافت نشد.")
+            else:
+                st.success(f"{len(history):,} ردیف دریافت شد.")
+                st.dataframe(history, use_container_width=True, hide_index=True)
+                st.download_button(
+                    "دانلود تاریخچه CSV",
+                    history.to_csv(index=False).encode("utf-8-sig"),
+                    file_name=f"{symbol}_history.csv",
+                    mime="text/csv"
+                )
+                number_columns = history.select_dtypes(include="number").columns.tolist()
+                if number_columns:
+                    column = st.selectbox("ستون برای نمودار", number_columns, key="market_chart_column")
+                    fig = px.line(history.reset_index(), y=column, title=f"روند {column}")
+                    st.plotly_chart(fig, use_container_width=True)
+
+        except ModuleNotFoundError as error:
+            st.error("این کتابخانه نصب نیست.")
+            st.code("pip install -r requirements-extra.txt")
+            st.caption(str(error))
+        except Exception as error:
+            st.warning("این منبع در حال حاضر اطلاعات نداد.")
+            st.write(str(error))
+
 # --------------------------------------------------
 # دریافت فهرست صندوق‌ها
 # --------------------------------------------------
@@ -88,11 +138,13 @@ try:
 except Exception as error:
     st.error("دریافت اطلاعات از فیپیران انجام نشد.")
     st.write("پیام منبع:", str(error))
-    st.info("ممکن است اتصال اینترنت یا وب‌سایت منبع موقتاً در دسترس نباشد.")
+    st.info("می‌توانید بدون فیپیران از منابع جایگزین استفاده کنید.")
+    show_other_sources()
     st.stop()
 
 if funds is None or funds.empty:
-    st.warning("فهرست صندوقی از منبع دریافت نشد.")
+    st.warning("فهرست صندوقی از فیپیران دریافت نشد.")
+    show_other_sources()
     st.stop()
 
 funds = funds.copy()
@@ -364,64 +416,7 @@ st.caption("این داشبورد ابزار پژوهش و نمایش اطلاع
 # --------------------------------------------------
 
 with tab4:
-    st.subheader("دریافت تاریخچه قیمت از منابع مختلف")
-    st.write("اگر یک منبع پاسخ نداد، منبع دیگری را امتحان کنید.")
-
-    symbol = st.text_input("نماد بورسی", value="اهرم", key="market_symbol")
-
-    source = st.selectbox(
-        "منبع دریافت اطلاعات",
-        [
-            "Fima",
-            "yfinance-ir",
-            "iranquant",
-            "finpy-tse",
-            "pytsetmc-api",
-            "pytse-client",
-            "oxtapus"
-        ]
-    )
-
-    date1, date2 = st.columns(2)
-    with date1:
-        market_start = st.text_input("از تاریخ شمسی", value="1404-01-01", key="market_start")
-    with date2:
-        market_end = st.text_input("تا تاریخ شمسی", value="1405-09-08", key="market_end")
-
-    if st.button("دریافت تاریخچه از منبع انتخاب‌شده"):
-        try:
-            from market_sources import get_history
-
-            with st.spinner("در حال دریافت اطلاعات..."):
-                history = get_history(source, symbol, market_start, market_end)
-
-            if history is None or history.empty:
-                st.warning("از این منبع داده‌ای دریافت نشد.")
-            else:
-                st.success(f"{len(history):,} ردیف دریافت شد.")
-                st.dataframe(history, use_container_width=True, hide_index=True)
-
-                st.download_button(
-                    "دانلود تاریخچه CSV",
-                    history.to_csv(index=False).encode("utf-8-sig"),
-                    file_name=f"{symbol}_history.csv",
-                    mime="text/csv"
-                )
-
-                number_columns = history.select_dtypes(include="number").columns.tolist()
-                if number_columns:
-                    selected_column = st.selectbox("ستون برای نمودار", number_columns)
-                    chart = history.reset_index()
-                    fig = px.line(chart, y=selected_column, title=f"روند {selected_column}")
-                    st.plotly_chart(fig, use_container_width=True)
-
-        except ModuleNotFoundError as error:
-            st.error("این کتابخانه نصب نیست.")
-            st.code("pip install -r requirements-extra.txt")
-            st.caption(str(error))
-        except Exception as error:
-            st.warning("این منبع در حال حاضر اطلاعات نداد.")
-            st.write(str(error))
+    show_other_sources()
 
     st.divider()
     st.subheader("ابزارهای دیگر Fima")
