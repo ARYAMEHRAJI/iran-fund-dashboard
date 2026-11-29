@@ -1,0 +1,5 @@
+# این کتابخانه‌ها به Python 3.12 یا جدیدتر نیاز دارند
+# نصب اختیاری: pip install -r requirements-python312.txt
+
+codal-tsetmc
+tseopt
