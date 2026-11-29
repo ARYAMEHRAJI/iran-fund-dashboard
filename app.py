@@ -5,6 +5,21 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 
+import os
+
+# پراکسی فیپیران از تنظیمات امن Streamlit خوانده می‌شود
+# آدرس پراکسی را در Secrets وارد کنید؛ اطلاعات ورود را داخل GitHub قرار ندهید.
+try:
+    proxy_url = st.secrets.get("https_proxy", "")
+    if proxy_url:
+        os.environ["HTTPS_PROXY"] = proxy_url
+        os.environ["HTTP_PROXY"] = proxy_url
+        os.environ["https_proxy"] = proxy_url
+        os.environ["http_proxy"] = proxy_url
+except Exception:
+    # اگر هنوز پراکسی تنظیم نشده باشد، برنامه با تنظیمات عادی اجرا می‌شود
+    pass
+
 st.set_page_config(
     page_title="داشبورد صندوق‌های ایران",
     page_icon="📊",
