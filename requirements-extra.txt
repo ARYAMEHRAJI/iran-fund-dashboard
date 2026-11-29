@@ -1,0 +1,13 @@
+# کتابخانه‌های جایگزین برای داده‌های بازار
+# نصب این فایل اختیاری است؛ نسخه پایه داشبورد به آن‌ها نیاز ندارد.
+# برای نصب: pip install -r requirements-extra.txt
+
+yfinance-ir>=2026.11.3
+iranquant
+finpy-tse
+pytse-client
+pytsetmc-api @ git+https://github.com/mshojaei77/pytsetmc-api.git@main
+oxtapus[pandas]>=1.3.0
+codal-tsetmc @ git+https://github.com/mohsenebrahimyir/codal-tsetmc.git
+Alilnvest-Codal>=1.8.0
+aress-sdk
