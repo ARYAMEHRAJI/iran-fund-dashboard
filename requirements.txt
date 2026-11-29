@@ -1,5 +1,5 @@
 streamlit>=1.40
 pandas>=2.0
 plotly>=5.20
-fima>=0.21.0
+fima>=0.22.0
 codalpy
