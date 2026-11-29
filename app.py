@@ -179,7 +179,17 @@ with tab1:
         if nav is None or nav.empty:
             st.warning("تاریخچه NAV برای این صندوق در دسترس نیست.")
         else:
-            nav = nav.copy().reset_index()
+            nav = nav.copy()
+
+            # داده‌های NAV را از قدیمی به جدید مرتب می‌کنیم
+            if "JalaliDate" in nav.columns:
+                nav = nav.sort_values("JalaliDate")
+            elif "GregorianDate" in nav.columns:
+                nav = nav.sort_values("GregorianDate")
+            else:
+                nav = nav.sort_index()
+
+            nav = nav.reset_index()
             st.dataframe(nav, use_container_width=True, hide_index=True)
 
             nav_column = find_nav_column(nav)
@@ -310,6 +320,38 @@ with tab3:
 
         except Exception as error:
             st.warning("دریافت گزارش کدال انجام نشد.")
+            st.write(str(error))
+
+    st.divider()
+    st.subheader("صورت‌های مالی و اطلاعیه‌های کدال")
+    codal_kind = st.selectbox(
+        "نوع اطلاعات کدال",
+        ["صورت سود و زیان", "ترازنامه", "جریان وجوه نقد", "اطلاعیه‌ها", "خلاصه مالی"]
+    )
+
+    if st.button("دریافت اطلاعات با Alilnvest-Codal"):
+        try:
+            import alilnvest_codal as cp
+
+            with st.spinner("در حال دریافت اطلاعات کدال..."):
+                if codal_kind == "صورت سود و زیان":
+                    result = cp.income_statement(ticker, max_reports=5)
+                elif codal_kind == "ترازنامه":
+                    result = cp.balance_sheet(ticker, max_reports=5)
+                elif codal_kind == "جریان وجوه نقد":
+                    result = cp.cash_flow_statement(ticker, max_reports=5)
+                elif codal_kind == "اطلاعیه‌ها":
+                    result = cp.search_letters(ticker, max_pages=1)
+                else:
+                    result = cp.financial_snapshot(ticker)
+
+            st.write(result)
+
+        except ModuleNotFoundError:
+            st.error("برای نصب این ابزار، دستور زیر را اجرا کنید:")
+            st.code("pip install Alilnvest-Codal")
+        except Exception as error:
+            st.warning("دریافت اطلاعات کدال انجام نشد.")
             st.write(str(error))
 
 st.divider()
