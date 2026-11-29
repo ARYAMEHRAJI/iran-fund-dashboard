@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>داشبورد صندوق‌های سرمایه‌گذاری ایران</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./assets/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./"><span class="brand-mark">ف</span><span><b>صندوق‌نما</b><small>رصد تخصصی صندوق‌های سرمایه‌گذاری</small></span></a>
+    <div class="top-meta"><span class="live-dot"></span><span id="source-status">در حال بررسی وضعیت داده‌ها</span></div>
+  </header>
+  <main class="container">
+    <section class="hero">
+      <div><span class="eyebrow">مرکز داده بازار سرمایه</span><h1>داشبورد صندوق‌های سرمایه‌گذاری</h1><p>جست‌وجو، بررسی و مقایسه اطلاعات صندوق‌ها بر پایه داده‌های فیپیران</p></div>
+      <div class="hero-side"><span class="hero-icon">▥</span><span>منبع داده<br><b>FIPIRAN</b></span></div>
+    </section>
+    <section class="status-panel" id="status-panel">
+      <div class="status-symbol">…</div><div><b id="status-title">در حال دریافت وضعیت آخرین به‌روزرسانی</b><p id="status-message">لطفاً چند لحظه صبر کنید.</p></div>
+      <div class="updated" id="updated-at">—</div>
+    </section>
+    <section class="metrics">
+      <article class="metric"><span>تعداد صندوق‌ها</span><b id="fund-count">—</b><small>بر اساس آخرین دریافت موفق</small></article>
+      <article class="metric"><span>گروه‌های صندوق</span><b id="group-count">—</b><small>گروه‌های شناسایی‌شده</small></article>
+      <article class="metric"><span>آخرین دریافت موفق</span><b id="last-date">—</b><small>زمان ثبت داده در مخزن</small></article>
+    </section>
+    <section class="workspace">
+      <div class="section-heading"><div><span class="eyebrow">جست‌وجو و فیلتر</span><h2>فهرست صندوق‌ها</h2></div><button class="refresh" id="refresh-btn">↻ بارگذاری دوباره</button></div>
+      <div class="filters">
+        <label class="searchbox"><span>⌕</span><input id="search-input" type="search" placeholder="نام صندوق یا نماد را جست‌وجو کنید…"></label>
+        <select id="group-filter" aria-label="فیلتر گروه"><option value="">همه گروه‌ها</option></select>
+        <select id="sort-select" aria-label="مرتب‌سازی"><option value="name">مرتب‌سازی: نام صندوق</option><option value="return">مرتب‌سازی: بازده (در صورت وجود)</option></select>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>نام صندوق</th><th>گروه</th><th>مدیر</th><th>اندازه صندوق</th><th>بازده سالانه</th><th>جزئیات</th></tr></thead><tbody id="fund-rows"><tr><td colspan="6" class="empty">در انتظار دریافت داده…</td></tr></tbody></table>
+      </div>
+      <div class="table-footer"><span id="result-count">۰ صندوق</span><span>مقادیر ناموجود به‌صورت خط تیره نمایش داده می‌شوند.</span></div>
+    </section>
+    <section class="note"><b>درباره داده‌ها</b><p>این داشبورد فقط از فیپیران برای اطلاعات صندوق‌ها استفاده می‌کند. داده‌ها پس از دریافت موفق توسط GitHub Actions ذخیره و در این صفحه نمایش داده می‌شوند. اگر اتصال فیپیران برقرار نشود، آخرین داده ذخیره‌شده حفظ می‌شود و وضعیت خطا نمایش داده خواهد شد. اطلاعات این صفحه توصیه سرمایه‌گذاری نیست.</p></section>
+    <footer>صندوق‌نما · نسخه آزمایشی · <a href="https://github.com/ARYAMEHRAJI/iran-fund-dashboard">کد منبع در GitHub</a></footer>
+  </main>
+  <dialog id="detail-dialog"><button class="close-dialog" id="close-dialog">×</button><h3 id="dialog-title">جزئیات صندوق</h3><div id="dialog-body"></div></dialog>
+  <script src="./assets/app.js"></script>
+</body>
+</html>
